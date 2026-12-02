@@ -239,7 +239,7 @@ export function Hoje() {
       tom: 'entrada',
       zerado: !vm.faturado,
       para: veVendas ? '/vendas' : undefined,
-      nota: `${plural(vm.notas.length, 'nota', 'notas')}${vm.pedidos.qtd ? ` · ${vm.pedidos.qtd} sem nota` : ''}`,
+      nota: `${plural(vm.notas.length, 'nota', 'notas')}${vm.pedidos.qtd ? ` · ${plural(vm.pedidos.qtd, 'pedido a faturar', 'pedidos a faturar')}` : ''}`,
     },
   ];
 
@@ -434,7 +434,7 @@ export function Hoje() {
         </div>
         <div className="hoje__vendas-corpo">
           <dl className="placar">
-            <div className="placar__destaque">
+            <div className={`placar__destaque${vm.faturado ? '' : ' placar__destaque--zerado'}`}>
               <dt>Faturado no mês</dt>
               <dd>{moeda(vm.faturado)}</dd>
               <span className="placar__nota">
@@ -456,7 +456,7 @@ export function Hoje() {
             </div>
             <div className={`placar__clicavel${vm.pedidos.qtd ? ' placar--atencao' : ''}`}>
               <dt>
-                <Link to="/vendas?aba=pedido">Pedidos sem nota</Link>
+                <Link to="/vendas?aba=pedido">Pedidos a faturar</Link>
               </dt>
               <dd className="num">{vm.pedidos.qtd}</dd>
               <span className="placar__nota num">{moeda(vm.pedidos.total)}</span>

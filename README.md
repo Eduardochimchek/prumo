@@ -46,7 +46,7 @@ Idealizado por **Reginaldo Jeronimo**, profissional do financeiro administrativo
 - Agenda dos próximos 14 dias (entradas sobem, saídas descem), lista do dia com baixa rápida.
 - “Para resolver”: pagamentos esperando aprovação, boletos para conferir antes de pagar, contas vencidas, notas que ainda não viraram contas, notas aguardando manifestação na SEFAZ.
 - **“Cobrar hoje”**: clientes atrasados e contas que vencem nos próximos 3 dias, com o botão do WhatsApp em cada uma.
-- **Vendas do mês**: quanto foi faturado, notas emitidas, orçamentos em aberto, pedidos esperando nota e as últimas notas.
+- **Vendas do mês**: quanto foi faturado, notas emitidas, orçamentos em aberto, pedidos a faturar e as últimas notas.
 - Atividade da equipe (quem fez o quê) e para onde vai o dinheiro do mês.
 
 **Faturamento (simulado na demonstração)**

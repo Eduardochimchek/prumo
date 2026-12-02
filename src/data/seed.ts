@@ -548,7 +548,9 @@ export function criarBaseDemo(ref: ISODate = hoje()): Database {
 
     // ---- Vendas a prazo para empresas, com NF-e de saída ----
     for (let k = 0, n = r.inteiro(5, 7); k < n; k++) {
-      const emissao = proximoDiaUtil(diaDoMes(mk, r.inteiro(1, 26)));
+      let emissao = proximoDiaUtil(diaDoMes(mk, r.inteiro(1, 26)));
+      // começo do mês: a primeira venda sai hoje, para a demonstração não abrir com o mês zerado
+      if (k === 0 && mk === mesChave(ref) && emissao > ref) emissao = ref;
       if (emissao > ref) continue;
       const cliente = r.chance(0.12) ? r.escolher(clientesPF) : r.chance(0.08) ? ambos : r.escolher(clientesPJ);
       const pf = cliente.documento.length === 11;

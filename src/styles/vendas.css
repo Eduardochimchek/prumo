@@ -400,6 +400,9 @@
   color: var(--entrada);
   font-variant-numeric: proportional-nums lining-nums;
 }
+.placar__destaque--zerado dd {
+  color: var(--tinta-3);
+}
 .placar__nota {
   font-size: 12.5px;
   color: var(--tinta-3);

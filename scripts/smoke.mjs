@@ -399,6 +399,26 @@ try {
     if (!dif.includes('20.000,00')) throw new Error(`diferença errada: ${dif}`);
   });
 
+  await passo('simulador: adiar pagamento escolhendo primeiro o fornecedor', async () => {
+    await p.goto(BASE + '#/contas/pagar');
+    await p.goto(BASE + '#/fluxo');
+    await p.getByRole('button', { name: 'Simular um cenário' }).click();
+    await p.locator('.simulador .segmentado button', { hasText: 'Adiar um pagamento' }).click();
+    if (!(await p.locator('#s-conta').isDisabled())) throw new Error('lista de contas liberada antes de escolher o fornecedor');
+    // um fornecedor com mais de uma conta: escolhe "Todas"
+    const opcoes = await p.locator('#s-quem option').allInnerTexts();
+    const comVarias = opcoes.find((o) => /· [2-9]\d* contas ·/.test(o));
+    if (!comVarias) throw new Error('nenhum fornecedor com várias contas na demonstração');
+    await p.selectOption('#s-quem', { label: comVarias });
+    const n = Number(comVarias.match(/· (\d+) contas/)[1]);
+    const todas = (await p.locator('#s-conta option').allInnerTexts()).find((o) => o.startsWith(`Todas as ${n} contas`));
+    if (!todas) throw new Error('sem a opção de adiar todas as contas do fornecedor');
+    await p.selectOption('#s-conta', { label: todas });
+    await p.getByRole('button', { name: `Adicionar ${n}` }).click();
+    const itens = await p.locator('.simulador__lista li').count();
+    if (itens < n) throw new Error(`esperava ${n} mudanças simuladas, achei ${itens}`);
+  });
+
   await passo('retiradas dos sócios aparecem separadas no resultado (DRE)', async () => {
     await p.goto(BASE + '#/relatorios/gerencial');
     await p.locator('.dre__retirada').waitFor({ timeout: 3000 });

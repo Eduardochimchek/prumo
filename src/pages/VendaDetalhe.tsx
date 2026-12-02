@@ -115,7 +115,7 @@ export function VendaDetalhe() {
                 onClick={() => {
                   try {
                     aprovarOrcamento(v.id, usuario.id);
-                    avisar(`Aprovado: agora é o pedido nº ${v.numero}. Próximo passo: emitir a nota.`);
+                    avisar(`Aprovado: agora é o pedido nº ${v.numero}. Agora ele está liberado para faturar.`);
                   } catch (e) {
                     erro(e);
                   }

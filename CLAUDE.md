@@ -32,6 +32,7 @@ npm run verificar    # typecheck + test + build + smoke (rode antes de cada comm
 - Identificadores do código também em português (`lancamento`, `darBaixa`, `contaPara`), seguindo o que já existe. Termos técnicos consagrados podem ficar em inglês (`store`, `hook`, `props`).
 - **Nunca use travessão (—)** em texto nenhum (interface, docs, commits, comentários): o dono acha que dá cara de texto de IA. Use vírgula, dois-pontos, ponto ou parênteses; para campo vazio, `-`.
 - Texto da interface: direto, de gente para gente (“Registrar pagamento”, “Vence hoje”), sem jargão de TI e sem marketing genérico.
+- Nunca escreva “sem nota” para pedido aprovado: no financeiro isso soa como venda por fora. Use “a faturar” (“Pedidos a faturar”, “liberados para faturar”).
 
 ### Domínio
 - **Dinheiro é sempre inteiro em centavos** (`R$ 1.234,56` = `123456`). Nunca `float` para valores. Formate só na borda com `moeda()` (`src/lib/format.ts`).

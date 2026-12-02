@@ -3,9 +3,9 @@
 
 import { useState } from 'react';
 import { addDias, dataBR, diaMes, type ISODate } from '../lib/dates';
-import { moeda } from '../lib/format';
-import { emAberto, type Cenario } from '../data/selectors';
-import type { Database } from '../data/types';
+import { moeda, plural } from '../lib/format';
+import { emAberto, indices, type Cenario } from '../data/selectors';
+import type { Database, Lancamento } from '../data/types';
 import { Icone } from './Icone';
 import { Botao, Campo, Entrada, EntradaMoeda, Segmentado, Selecao } from './ui';
 
@@ -25,14 +25,40 @@ export function cenarioDe(ajustes: Ajuste[]): Cenario {
 }
 
 type Modo = 'adiar' | 'atrasar' | 'extra' | 'reducao';
+
+const SEM_CONTATO = '-';
+const TODAS = 'todas';
+
+export interface GrupoContato {
+  chave: string;
+  nome: string;
+  contas: Lancamento[];
+  total: number;
+}
+
+/** Contas agrupadas por fornecedor/cliente (em ordem alfabética), para escolher primeiro quem e depois qual conta. */
+export function agruparPorContato(db: Database, contas: Lancamento[], semContato: string): GrupoContato[] {
+  const idx = indices(db);
+  const grupos = new Map<string, GrupoContato>();
+  for (const l of contas) {
+    const chave = l.contatoId ?? SEM_CONTATO;
+    const c = l.contatoId ? idx.contatos.get(l.contatoId) : undefined;
+    const g = grupos.get(chave) ?? { chave, nome: c ? c.fantasia || c.nome : semContato, contas: [], total: 0 };
+    g.contas.push(l);
+    g.total += l.valor;
+    grupos.set(chave, g);
+  }
+  return [...grupos.values()].sort((a, b) => (a.chave === SEM_CONTATO ? 1 : b.chave === SEM_CONTATO ? -1 : a.nome.localeCompare(b.nome, 'pt-BR')));
+}
 let seq = 0;
 const novoId = () => `aj${++seq}`;
 
 export function Simulador({ db, ref, horizonte, ajustes, aoMudar }: { db: Database; ref: ISODate; horizonte: number; ajustes: Ajuste[]; aoMudar: (a: Ajuste[]) => void }) {
   const [modo, setModo] = useState<Modo>('adiar');
-  const [pagarId, setPagarId] = useState('');
+  // primeiro escolhe o fornecedor (ou cliente), depois a conta dele (ou todas)
+  const [quem, setQuem] = useState('');
+  const [contaId, setContaId] = useState('');
   const [novaData, setNovaData] = useState('');
-  const [receberId, setReceberId] = useState('');
   const [atraso, setAtraso] = useState('30');
   const [sentido, setSentido] = useState<'saida' | 'entrada'>('saida');
   const [valor, setValor] = useState(0);
@@ -46,34 +72,50 @@ export function Simulador({ db, ref, horizonte, ajustes, aoMudar }: { db: Databa
     db.lancamentos
       .filter((l) => l.tipo === tipo && emAberto(l) && l.vencimento <= ate && !movidos.has(l.id))
       .sort((a, b) => (a.vencimento < b.vencimento ? -1 : a.vencimento > b.vencimento ? 1 : b.valor - a.valor));
-  const aPagar = opcoes('pagar');
-  const aReceber = opcoes('receber');
-  const rotulo = (l: (typeof aPagar)[number]) => `${dataBR(l.vencimento).slice(0, 5)} · ${l.descricao} · ${moeda(l.valor)}`;
-
-  const pagarSel = aPagar.find((l) => l.id === pagarId);
-  const receberSel = aReceber.find((l) => l.id === receberId);
+  const tipoDoModo = modo === 'atrasar' ? 'receber' : 'pagar';
+  const grupos = agruparPorContato(db, opcoes(tipoDoModo), tipoDoModo === 'pagar' ? 'Contas sem fornecedor' : 'Contas sem cliente');
+  const grupo = grupos.find((g) => g.chave === quem);
+  // fornecedor com uma conta só: já vem escolhida
+  const escolhidas = !grupo ? [] : contaId === TODAS ? grupo.contas : grupo.contas.filter((l) => l.id === (grupo.contas.length === 1 ? grupo.contas[0].id : contaId));
+  const rotulo = (l: Lancamento) => `${dataBR(l.vencimento).slice(0, 5)} · ${l.descricao} · ${moeda(l.valor)}`;
   const temReducao = ajustes.some((a) => a.tipo === 'reducao');
+  const trocarModo = (m: Modo) => {
+    setModo(m);
+    setQuem('');
+    setContaId('');
+  };
+  const limparEscolha = () => {
+    setQuem('');
+    setContaId('');
+  };
+  const depoisDe = (l: Lancamento, dias: number) => addDias(l.vencimento < ref ? ref : l.vencimento, dias);
 
   const adicionar = () => {
-    if (modo === 'adiar' && pagarSel) {
-      const data = novaData || addDias(pagarSel.vencimento < ref ? ref : pagarSel.vencimento, 15);
-      aoMudar([...ajustes, { id: novoId(), tipo: 'mover', lancamentoId: pagarSel.id, data, texto: `Pagar “${pagarSel.descricao}” (${moeda(pagarSel.valor)}) em ${diaMes(data)}` }]);
-      setPagarId('');
-      setNovaData('');
-    } else if (modo === 'atrasar' && receberSel) {
-      const data = atraso === 'nunca' ? null : addDias(receberSel.vencimento < ref ? ref : receberSel.vencimento, Number(atraso));
-      const quem = receberSel.descricao;
+    if (modo === 'adiar' && escolhidas.length) {
       aoMudar([
         ...ajustes,
-        {
-          id: novoId(),
-          tipo: 'mover',
-          lancamentoId: receberSel.id,
-          data,
-          texto: data ? `“${quem}” (${moeda(receberSel.valor)}) atrasa ${atraso} dias, entra em ${diaMes(data)}` : `“${quem}” (${moeda(receberSel.valor)}) não é pago`,
-        },
+        ...escolhidas.map((l): Ajuste => {
+          const data = novaData || depoisDe(l, 15);
+          return { id: novoId(), tipo: 'mover', lancamentoId: l.id, data, texto: `Pagar “${l.descricao}” (${moeda(l.valor)}) em ${diaMes(data)}` };
+        }),
       ]);
-      setReceberId('');
+      limparEscolha();
+      setNovaData('');
+    } else if (modo === 'atrasar' && escolhidas.length) {
+      aoMudar([
+        ...ajustes,
+        ...escolhidas.map((l): Ajuste => {
+          const data = atraso === 'nunca' ? null : depoisDe(l, Number(atraso));
+          return {
+            id: novoId(),
+            tipo: 'mover',
+            lancamentoId: l.id,
+            data,
+            texto: data ? `“${l.descricao}” (${moeda(l.valor)}) atrasa ${atraso} dias, entra em ${diaMes(data)}` : `“${l.descricao}” (${moeda(l.valor)}) não é pago`,
+          };
+        }),
+      ]);
+      limparEscolha();
     } else if (modo === 'extra' && valor > 0 && dataExtra) {
       const nome = descricao.trim() || (sentido === 'saida' ? 'Saída extra' : 'Entrada extra');
       aoMudar([...ajustes, { id: novoId(), tipo: 'extra', data: dataExtra, valor: sentido === 'saida' ? -valor : valor, texto: `${nome}: ${sentido === 'saida' ? 'sai' : 'entra'} ${moeda(valor)} em ${diaMes(dataExtra)}` }]);
@@ -86,14 +128,14 @@ export function Simulador({ db, ref, horizonte, ajustes, aoMudar }: { db: Databa
   };
 
   const pronto =
-    (modo === 'adiar' && !!pagarSel) || (modo === 'atrasar' && !!receberSel) || (modo === 'extra' && valor > 0 && !!dataExtra) || (modo === 'reducao' && Number(pct) >= 1 && Number(pct) <= 50);
+    ((modo === 'adiar' || modo === 'atrasar') && escolhidas.length > 0) || (modo === 'extra' && valor > 0 && !!dataExtra) || (modo === 'reducao' && Number(pct) >= 1 && Number(pct) <= 50);
 
   return (
     <div className="simulador">
       <Segmentado
         rotulo="O que simular"
         valor={modo}
-        aoMudar={setModo}
+        aoMudar={trocarModo}
         opcoes={[
           { valor: 'adiar', rotulo: 'Adiar um pagamento' },
           { valor: 'atrasar', rotulo: 'Cliente atrasar' },
@@ -102,43 +144,51 @@ export function Simulador({ db, ref, horizonte, ajustes, aoMudar }: { db: Databa
         ]}
       />
       <div className="grade-form simulador__form">
-        {modo === 'adiar' && (
+        {(modo === 'adiar' || modo === 'atrasar') && (
           <>
-            <Campo className="c4" rotulo="Conta a pagar" htmlFor="s-pagar">
-              <Selecao id="s-pagar" value={pagarId} onChange={(e) => setPagarId(e.target.value)}>
-                <option value="">Escolha a conta</option>
-                {aPagar.map((l) => (
+            <Campo className="c3" rotulo={modo === 'adiar' ? 'Fornecedor' : 'Cliente'} htmlFor="s-quem">
+              <Selecao
+                id="s-quem"
+                value={quem}
+                onChange={(e) => {
+                  setQuem(e.target.value);
+                  setContaId('');
+                }}
+              >
+                <option value="">{grupos.length ? `Escolha o ${modo === 'adiar' ? 'fornecedor' : 'cliente'}` : 'Nada em aberto no período'}</option>
+                {grupos.map((g) => (
+                  <option key={g.chave} value={g.chave}>
+                    {g.nome} · {plural(g.contas.length, 'conta', 'contas')} · {moeda(g.total)}
+                  </option>
+                ))}
+              </Selecao>
+            </Campo>
+            <Campo className="c3" rotulo="Conta" htmlFor="s-conta">
+              <Selecao id="s-conta" value={grupo?.contas.length === 1 ? grupo.contas[0].id : contaId} disabled={!grupo || grupo.contas.length === 1} onChange={(e) => setContaId(e.target.value)}>
+                {!grupo && <option value="">Escolha antes o {modo === 'adiar' ? 'fornecedor' : 'cliente'}</option>}
+                {grupo && grupo.contas.length > 1 && <option value="">Qual conta?</option>}
+                {grupo && grupo.contas.length > 1 && <option value={TODAS}>Todas as {grupo.contas.length} contas · {moeda(grupo.total)}</option>}
+                {grupo?.contas.map((l) => (
                   <option key={l.id} value={l.id}>
                     {rotulo(l)}
                   </option>
                 ))}
               </Selecao>
             </Campo>
-            <Campo className="c2" rotulo="Pagar em" htmlFor="s-data" dica={pagarSel && !novaData ? 'Se não escolher: 15 dias depois.' : undefined}>
-              <Entrada id="s-data" type="date" min={ref} value={novaData} onChange={(e) => setNovaData(e.target.value)} />
-            </Campo>
-          </>
-        )}
-        {modo === 'atrasar' && (
-          <>
-            <Campo className="c4" rotulo="Conta a receber" htmlFor="s-receber">
-              <Selecao id="s-receber" value={receberId} onChange={(e) => setReceberId(e.target.value)}>
-                <option value="">Escolha a conta</option>
-                {aReceber.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {rotulo(l)}
-                  </option>
-                ))}
-              </Selecao>
-            </Campo>
-            <Campo className="c2" rotulo="Atraso" htmlFor="s-atraso">
-              <Selecao id="s-atraso" value={atraso} onChange={(e) => setAtraso(e.target.value)}>
-                <option value="15">15 dias</option>
-                <option value="30">30 dias</option>
-                <option value="60">60 dias</option>
-                <option value="nunca">Não vai pagar</option>
-              </Selecao>
-            </Campo>
+            {modo === 'adiar' ? (
+              <Campo className="c2" rotulo="Pagar em" htmlFor="s-data" dica={escolhidas.length && !novaData ? '15 dias depois do vencimento, se não escolher.' : undefined}>
+                <Entrada id="s-data" type="date" min={ref} value={novaData} onChange={(e) => setNovaData(e.target.value)} />
+              </Campo>
+            ) : (
+              <Campo className="c2" rotulo="Atraso" htmlFor="s-atraso">
+                <Selecao id="s-atraso" value={atraso} onChange={(e) => setAtraso(e.target.value)}>
+                  <option value="15">15 dias</option>
+                  <option value="30">30 dias</option>
+                  <option value="60">60 dias</option>
+                  <option value="nunca">Não vai pagar</option>
+                </Selecao>
+              </Campo>
+            )}
           </>
         )}
         {modo === 'extra' && (
@@ -172,7 +222,7 @@ export function Simulador({ db, ref, horizonte, ajustes, aoMudar }: { db: Databa
         )}
         <div className="c2 simulador__botao">
           <Botao icone="mais" variante="primario" disabled={!pronto} onClick={adicionar}>
-            {modo === 'reducao' && temReducao ? 'Trocar' : 'Adicionar'}
+            {modo === 'reducao' && temReducao ? 'Trocar' : escolhidas.length > 1 ? `Adicionar ${escolhidas.length}` : 'Adicionar'}
           </Botao>
         </div>
       </div>

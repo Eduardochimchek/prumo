@@ -1,4 +1,5 @@
-// Vendas: orçamentos, pedidos aprovados (esperando nota) e vendas faturadas.
+// Vendas: orçamentos, pedidos a faturar (aprovados) e vendas faturadas.
+// Nunca escreva "sem nota" na tela: para o financeiro soa como venda por fora. O certo é "a faturar".
 
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -95,7 +96,7 @@ export function Vendas() {
           },
           {
             chave: 'pedidos',
-            rotulo: 'Pedidos sem nota',
+            rotulo: 'Pedidos a faturar',
             valor: moeda(pedidos.reduce((a, v) => a + totaisDaVenda(v).total, 0)),
             tom: 'atencao',
             zerado: !pedidos.length,
@@ -112,8 +113,8 @@ export function Vendas() {
             <button type="button" onClick={() => mudarAba(e)}>
               <span className="funil-vendas__passo">{i + 1}</span>
               <span>
-                <strong>{e === 'orcamento' ? 'Orçamentos' : e === 'pedido' ? 'Pedidos' : 'Faturadas'}</strong>
-                <small>{e === 'orcamento' ? 'o cliente decide' : e === 'pedido' ? 'aprovados, falta a nota' : 'nota emitida, contas a receber'}</small>
+                <strong>{e === 'orcamento' ? 'Orçamentos' : e === 'pedido' ? 'A faturar' : 'Faturadas'}</strong>
+                <small>{e === 'orcamento' ? 'o cliente decide' : e === 'pedido' ? 'liberados para faturar' : 'nota emitida, contas a receber'}</small>
               </span>
               <span className="funil-vendas__n num">{porEtapa(e).length}</span>
             </button>
@@ -138,7 +139,7 @@ export function Vendas() {
       {lista.length === 0 ? (
         <Vazio
           icone="nota"
-          titulo={aba === 'pedido' ? 'Nenhum pedido esperando nota' : aba === 'orcamento' ? 'Nenhum orçamento em aberto' : 'Nada por aqui'}
+          titulo={aba === 'pedido' ? 'Nenhum pedido a faturar' : aba === 'orcamento' ? 'Nenhum orçamento em aberto' : 'Nada por aqui'}
           texto="Comece por um orçamento: quando o cliente aprovar, ele vira pedido e depois nota."
           acao={
             pode('vender') ? (

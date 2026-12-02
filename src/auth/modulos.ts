@@ -186,7 +186,7 @@ export function moduloDaRota(
   const pedido = new URLSearchParams(busca).get('m') as Modulo | null;
   if (pedido && meus.includes(pedido) && caminho === '/relatorios') return pedido;
   if (anterior && candidatos.includes(anterior)) return anterior;
-  // "Pedidos sem nota" é a fila do Faturamento
+  // "Pedidos a faturar" é a fila do Faturamento
   if (caminho === '/vendas' && new URLSearchParams(busca).get('aba') === 'pedido' && candidatos.includes('faturamento')) return 'faturamento';
   return candidatos[0] ?? null;
 }
