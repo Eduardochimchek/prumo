@@ -1,7 +1,7 @@
 // Leituras derivadas (sem efeitos colaterais). Tudo que é "calculado" mora aqui:
 // status de título, saldos, agenda, fluxo de caixa, DRE gerencial, busca.
 
-import { addDias, addMesesChave, fimMes, hoje, mesChave, type ISODate } from '../lib/dates';
+import { addDias, addMesesChave, fimMes, hoje, mesChave, toISO, type ISODate } from '../lib/dates';
 import { contem, moeda, normalizarBusca } from '../lib/format';
 import { formatarChave } from '../lib/nfe/chave';
 import { totaisDaVenda } from './vendas';
@@ -14,6 +14,7 @@ import type {
   NotaFiscal,
   TipoLancamento,
   Usuario,
+  Venda,
 } from './types';
 
 export type Status = 'pago' | 'vencido' | 'hoje' | 'aberto' | 'cancelado';
@@ -380,7 +381,18 @@ export function briefing(db: Database, ref: ISODate = hoje()) {
 
 // ---------- Vendas do mês ----------
 
-/** Faturamento do mês (notas de saída autorizadas), comparação com o mês anterior e o que está no funil. */
+/** Dia em que a venda foi fechada: quando o cliente aprovou (pedido), no fuso de quem usa. */
+export function dataDaVenda(v: Venda): ISODate {
+  return toISO(new Date(v.aprovadoEm ?? v.faturadoEm ?? v.criadoEm));
+}
+
+/**
+ * Vendas do mês.
+ * - vendido: o que o comercial fechou no mês (pedido aprovado pelo cliente), tenha ou não
+ *   saído a nota; mais as notas de venda que não passaram pelo Prumo (XML importado).
+ * - faturado: notas de saída autorizadas no mês.
+ * - orçamentos (pedido pendente) e pedidos a faturar (pedido aprovado): o que está na fila hoje.
+ */
 export function vendasDoMes(db: Database, ref: ISODate = hoje()) {
   const mes = mesChave(ref);
   const anterior = addMesesChave(mes, -1);
@@ -390,9 +402,17 @@ export function vendasDoMes(db: Database, ref: ISODate = hoje()) {
   const soma = (ns: NotaFiscal[]) => ns.reduce((a, n) => a + n.totais.nota, 0);
   const orcamentos = db.vendas.filter((v) => v.etapa === 'orcamento');
   const pedidos = db.vendas.filter((v) => v.etapa === 'pedido');
-  const somaVendas = (vs: typeof orcamentos) => vs.reduce((a, v) => a + totaisDaVenda(v).total, 0);
+  const somaVendas = (vs: Venda[]) => vs.reduce((a, v) => a + totaisDaVenda(v).total, 0);
+  const fechadas = db.vendas.filter((v) => v.etapa === 'pedido' || v.etapa === 'faturada');
+  const vendidoEm = (m: string) => {
+    const vendas = fechadas.filter((v) => mesChave(dataDaVenda(v)) === m);
+    const avulsas = saidas.filter((n) => !n.vendaId && n.emissao.slice(0, 7) === m);
+    return { qtd: vendas.length + avulsas.length, total: somaVendas(vendas) + soma(avulsas) };
+  };
   return {
     mes,
+    vendido: vendidoEm(mes),
+    vendidoAnterior: vendidoEm(anterior).total,
     faturado: soma(doMes),
     notas: doMes,
     emitidas: doMes.filter((n) => n.origem === 'emitida').length,

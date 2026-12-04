@@ -148,7 +148,13 @@ describe('faturamento e cobrança (simulados)', () => {
     const vmAntes = vendasDoMes(getDb());
     expect(vmAntes.orcamentos.qtd).toBe(3);
     aprovarOrcamento(o.id, admin().id);
-    expect(vendasDoMes(getDb()).pedidos.qtd).toBe(2);
+    const vmAprovado = vendasDoMes(getDb());
+    expect(vmAprovado.pedidos.qtd).toBe(2);
+    // aprovou: já conta como vendido no mês, mesmo sem nota
+    const totalVenda = totaisDaVenda(getDb().vendas.find((v) => v.id === o.id)!).total;
+    expect(vmAprovado.vendido.total).toBe(vmAntes.vendido.total + totalVenda);
+    expect(vmAprovado.vendido.qtd).toBe(vmAntes.vendido.qtd + 1);
+    expect(vmAprovado.faturado).toBe(vmAntes.faturado);
     const nota = emitirNotaDoPedido(o.id, admin().id);
     expect(analisarChave(nota.chave).valida).toBe(true);
     expect(nota.situacao).toBe('autorizada');
@@ -164,6 +170,8 @@ describe('faturamento e cobrança (simulados)', () => {
     expect(vmDepois.faturado).toBe(vmAntes.faturado + total);
     expect(vmDepois.emitidas).toBe(vmAntes.emitidas + 1);
     expect(vmDepois.pedidos.qtd).toBe(1);
+    // faturar não vende de novo
+    expect(vmDepois.vendido.total).toBe(vmAprovado.vendido.total);
     expect(() => emitirNotaDoPedido(o.id, admin().id)).toThrow();
   });
 

@@ -1258,9 +1258,54 @@ dialog.paleta {
   font-weight: 600;
   white-space: nowrap;
 }
-/* com 6 números, duas linhas de 3: cada número tem espaço para ser grande */
+/* com 6 números, duas linhas de 3; com 8, duas de 4: cada número tem espaço para ser grande */
 .numeros--6 {
   --numeros-cols: 3;
+}
+.numeros--8 {
+  --numeros-cols: 4;
+}
+/* os totais que compõem o número: rótulo à esquerda, valor à direita */
+.numeros__partes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 6px 0 0;
+  padding: 8px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--regua);
+  font-size: 13px;
+  color: var(--tinta-3);
+}
+.numeros__partes li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.numeros__partes li > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.numeros__partes .num {
+  color: var(--tinta-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.numeros__partes .numeros__parte--entrada {
+  color: var(--entrada);
+}
+.numeros__partes .numeros__parte--saida {
+  color: var(--saida);
+}
+.numeros__partes .numeros__parte--critico {
+  color: var(--critico);
+}
+.numeros__partes .numeros__parte--atencao {
+  color: var(--atencao);
 }
 /* o item inteiro é clicável: o link/botão do rótulo cobre a célula */
 .numeros__item--clicavel dt a::after,
@@ -1290,7 +1335,8 @@ dialog.paleta {
   .numeros {
     --numeros-cols: 3;
   }
-  .numeros--4 {
+  .numeros--4,
+  .numeros--8 {
     --numeros-cols: 2;
   }
 }
@@ -1301,12 +1347,13 @@ dialog.paleta {
   .numeros__item {
     padding: 13px 14px;
   }
+  /* o que sobra sozinho numa linha (calculado no Painel) ocupa a largura */
   .numeros__item--destaque,
-  .numeros__item--destaque ~ .numeros__item:last-child:nth-child(even),
-  .numeros:not(:has(.numeros__item--destaque)) > .numeros__item:last-child:nth-child(odd) {
+  .numeros__item--largo,
+  .numeros__item--sozinho {
     grid-column: 1 / -1;
   }
-  /* o que sobra sozinho na última linha ocupa a largura, mas não cresce mais que o destaque */
+  /* mas não cresce mais que o destaque */
   .numeros__item:not(.numeros__item--destaque) .numeros__valor {
     font-size: min(28px, calc(12.5cqi - 3px));
   }

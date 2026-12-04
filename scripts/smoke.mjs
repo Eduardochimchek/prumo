@@ -188,7 +188,9 @@ try {
   await passo('orçamento → pedido → nota fiscal (simulada) gera contas a receber', async () => {
     await p.goto(BASE + '#/');
     saldoAntes = (await p.locator('.hoje__saldo-valor').textContent()) ?? '';
-    await p.locator('.hoje__vendas').getByText('Faturado no mês').waitFor({ timeout: 3000 });
+    await p.locator('.hoje__vendas').getByText('Vendido no mês').waitFor({ timeout: 3000 });
+    const cartaoVendas = p.locator('.numeros__item', { hasText: 'Vendas em' }).locator('.numeros__valor');
+    const vendidoAntes = await cartaoVendas.textContent();
     await p.goto(BASE + '#/vendas');
     await p.locator('.pagina-cabeca').getByRole('button', { name: 'Novo orçamento' }).click();
     await p.selectOption('#o-cliente', { label: 'Laje Forte' });
@@ -199,6 +201,13 @@ try {
     await p.getByRole('heading', { name: /Orçamento nº/ }).waitFor({ timeout: 4000 });
     await p.getByRole('button', { name: 'Cliente aprovou' }).click();
     await aviso('Aprovado');
+    await p.getByRole('heading', { name: /Pedido nº/ }).waitFor({ timeout: 4000 });
+    // pedido aprovado já conta como vendido no mês, antes de faturar
+    const pedidoUrl = p.url();
+    await p.goto(BASE + '#/');
+    const vendidoDepois = await cartaoVendas.textContent();
+    if (vendidoDepois === vendidoAntes) throw new Error(`Vendas do mês não mudou ao aprovar o pedido (${vendidoAntes})`);
+    await p.goto(pedidoUrl);
     await p.getByRole('heading', { name: /Pedido nº/ }).waitFor({ timeout: 4000 });
     await p.locator('.pagina-cabeca').getByRole('button', { name: 'Emitir nota fiscal' }).click();
     await p.getByRole('button', { name: /Emitir NF-e de/ }).click();

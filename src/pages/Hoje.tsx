@@ -177,6 +177,25 @@ export function Hoje() {
   const mesNome = mesLongo(mesChave(ref)).split(' de ')[0];
   const menor = b.projecao.menor;
   const sobe = b.saldoFimMes >= b.saldo;
+  // Contas a receber / a pagar: o total em aberto e, embaixo, vencido, vencendo hoje e o que vem depois
+  const contasDe = (tipo: 'receber' | 'pagar'): ItemPainel => {
+    const r = tipo === 'receber' ? receber : pagar;
+    const depois = r.aberto.total - r.vencido.total - r.hoje.total;
+    return {
+      chave: `contas-${tipo}`,
+      rotulo: tipo === 'receber' ? 'Contas a receber' : 'Contas a pagar',
+      valor: moeda(r.aberto.total),
+      tom: tipo === 'receber' ? 'entrada' : 'saida',
+      zerado: !r.aberto.qtd,
+      largo: true,
+      para: `/contas/${tipo}`,
+      partes: [
+        { rotulo: 'Vencido', valor: moeda(r.vencido.total), tom: r.vencido.qtd ? 'critico' : undefined },
+        { rotulo: 'Vencendo hoje', valor: moeda(r.hoje.total), tom: r.hoje.qtd ? 'atencao' : undefined },
+        { rotulo: tipo === 'receber' ? 'A receber' : 'A pagar', valor: moeda(depois) },
+      ],
+    };
+  };
   const painel: ItemPainel[] = [
     {
       chave: 'saldo',
@@ -195,6 +214,23 @@ export function Hoje() {
           {menor.saldo < 0 && <span className="critico-txt">fica negativo em {diaMes(menor.data)}</span>}
         </>
       ),
+    },
+    contasDe('receber'),
+    contasDe('pagar'),
+    {
+      chave: 'vendas',
+      rotulo: `Vendas em ${mesNome}`,
+      valor: moeda(vm.vendido.total),
+      tom: 'entrada',
+      zerado: !vm.vendido.total,
+      largo: true,
+      para: veVendas ? '/vendas' : undefined,
+      // o que o comercial vendeu no mês (pedido aprovado), faturado ou não; embaixo, a fila
+      partes: [
+        { rotulo: `Pedido pendente (${vm.orcamentos.qtd})`, valor: moeda(vm.orcamentos.total) },
+        { rotulo: `Pedido aprovado (${vm.pedidos.qtd})`, valor: moeda(vm.pedidos.total), tom: vm.pedidos.qtd ? 'atencao' : undefined },
+        { rotulo: `Pedido faturado (${vm.notas.length})`, valor: moeda(vm.faturado), tom: vm.faturado ? 'entrada' : undefined },
+      ],
     },
     {
       chave: 'entra',
@@ -231,15 +267,6 @@ export function Hoje() {
       zerado: !receber.vencido.qtd,
       para: '/contas/receber?periodo=vencidos',
       nota: receber.vencido.qtd ? plural(receber.vencido.qtd, 'recebimento', 'recebimentos') : 'ninguém atrasado',
-    },
-    {
-      chave: 'vendas',
-      rotulo: `Vendas em ${mesNome}`,
-      valor: moeda(vm.faturado),
-      tom: 'entrada',
-      zerado: !vm.faturado,
-      para: veVendas ? '/vendas' : undefined,
-      nota: `${plural(vm.notas.length, 'nota', 'notas')}${vm.pedidos.qtd ? ` · ${plural(vm.pedidos.qtd, 'pedido a faturar', 'pedidos a faturar')}` : ''}`,
     },
   ];
 
@@ -434,32 +461,34 @@ export function Hoje() {
         </div>
         <div className="hoje__vendas-corpo">
           <dl className="placar">
-            <div className={`placar__destaque${vm.faturado ? '' : ' placar__destaque--zerado'}`}>
-              <dt>Faturado no mês</dt>
-              <dd>{moeda(vm.faturado)}</dd>
+            <div className={`placar__destaque${vm.vendido.total ? '' : ' placar__destaque--zerado'}`}>
+              <dt>Vendido no mês</dt>
+              <dd>{moeda(vm.vendido.total)}</dd>
               <span className="placar__nota">
-                {vm.faturadoAnterior > 0
-                  ? `${mesLongo(addMesesChave(vm.mes, -1)).split(' de ')[0].replace(/^./, (c) => c.toUpperCase())} fechou em ${moeda(vm.faturadoAnterior)}`
-                  : 'primeiro mês com vendas'}
+                {plural(vm.vendido.qtd, 'venda', 'vendas')}, faturadas ou não
+                {vm.vendidoAnterior > 0
+                  ? ` · ${mesLongo(addMesesChave(vm.mes, -1)).split(' de ')[0].replace(/^./, (c) => c.toUpperCase())} fechou em ${moeda(vm.vendidoAnterior)}`
+                  : ''}
               </span>
-            </div>
-            <div>
-              <dt>Notas emitidas</dt>
-              <dd className="num">{vm.notas.length}</dd>
             </div>
             <div className="placar__clicavel">
               <dt>
-                <Link to="/vendas?aba=orcamento">Orçamentos em aberto</Link>
+                <Link to="/vendas?aba=orcamento">Pedido pendente</Link>
               </dt>
               <dd className="num">{vm.orcamentos.qtd}</dd>
-              <span className="placar__nota num">{moeda(vm.orcamentos.total)}</span>
+              <span className="placar__nota num">{moeda(vm.orcamentos.total)} · orçamento</span>
             </div>
             <div className={`placar__clicavel${vm.pedidos.qtd ? ' placar--atencao' : ''}`}>
               <dt>
-                <Link to="/vendas?aba=pedido">Pedidos a faturar</Link>
+                <Link to="/vendas?aba=pedido">Pedido aprovado</Link>
               </dt>
               <dd className="num">{vm.pedidos.qtd}</dd>
-              <span className="placar__nota num">{moeda(vm.pedidos.total)}</span>
+              <span className="placar__nota num">{moeda(vm.pedidos.total)} · a faturar</span>
+            </div>
+            <div>
+              <dt>Pedido faturado</dt>
+              <dd className="num">{vm.notas.length}</dd>
+              <span className="placar__nota num">{moeda(vm.faturado)} · nota no mês</span>
             </div>
           </dl>
           <div>
